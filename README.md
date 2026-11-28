@@ -84,15 +84,21 @@ The two SOCKS schemes differ only in **who resolves the target hostname**:
 | `establishSocks5Tunnel()` | function | RFC 1928/1929 handshake over an open `Transport` (method negotiation, user/pass auth, CONNECT) |
 | `establishHttpConnectTunnel()` | function | HTTP CONNECT handshake over an open `Transport` (optional Basic auth) |
 | `parseProxyUrl()` | function | Parse + Zod-validate `http://`, `socks5://`, `socks5h://` URLs into a `ProxyConfig` |
+| `validateSocks5Credentials()` | function | Reject NUL bytes and fields over 255 bytes (RFC 1929 wire limits) before dialing |
+| `socks5ReplyMeaning()` | function | RFC 1928 §6 meaning string for a SOCKS5 reply code; unassigned codes are labeled as such |
+| `ensureProxyError()` | function | Narrow a caught value to a `ProxyError`: pass-through, wrap `Error` as `cause`, stringify the rest |
 | `ProxyScheme` | type alias | `"http" \| "socks5" \| "socks5h"` |
 | `ProxyConfig` | interface | Scheme, host, port, optional credentials (immutable) |
 | `ProxyTarget` | interface | Destination host/port requested through the proxy |
 | `ProxyCredentials` | interface | Username/password pair for SOCKS5 or Basic auth |
+| `Socks5AddressMode` | type alias | `"domain" \| "ipv4" \| "ipv6" \| "auto"` — how the SOCKS5 CONNECT request encodes the target address |
 | `Socks5TunnelOptions` | interface | `atyp` override: `"domain" \| "ipv4" \| "ipv6" \| "auto"` (default `auto`) |
+| `Transport`, `Platform` | interface | The `@browsercore/contracts` types this package operates on — re-exported so callers need a single import |
 | `ProxyError` | class | Base typed error (`kind` + `details` + `cause`). Match on `kind`, not messages |
-| `ProxyConfigError` | class | Invalid URL, unsupported scheme, or credentials that cannot be encoded on the wire |
-| `ProxyAuthError` | class | SOCKS method 0xFF / RFC 1929 failure / HTTP 407 (carries `challenge`) |
-| `ProxyTunnelError` | class | SOCKS reply codes 1–8 (RFC 1928 meanings) / HTTP CONNECT non-2xx (carries `code`, `meaning`) |
+| `ProxyErrorDetails` | type alias | `Record<string, unknown>` — structured metadata attached to a `ProxyError` |
+| `ProxyConfigError` | class | Invalid URL, unsupported scheme, or credentials/target fields that cannot be encoded on the wire |
+| `ProxyAuthError` | class | SOCKS method 0xFF, auth demanded with none configured, RFC 1929 failure, or HTTP 407 (carries `challenge`) |
+| `ProxyTunnelError` | class | SOCKS reply codes 1–8 with RFC 1928 meanings (unassigned codes labeled as such) / HTTP CONNECT non-2xx (carries `code`, `meaning`) |
 | `ProxyHandshakeError` | class | Malformed peer bytes, wrong versions, truncated replies |
 
 ## Package Dependencies
