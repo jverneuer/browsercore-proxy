@@ -44,7 +44,7 @@ const viaSocks5h = await connectViaProxy(
     platform,
 );
 
-// Every variant returns a Transport that now speaks directly to the target:
+// Every variant returns a Transport that speaks directly to the target:
 // hand it to @browsercore/tls and layer HTTP on top.
 ```
 
@@ -84,15 +84,21 @@ The two SOCKS schemes differ only in **who resolves the target hostname**:
 | `establishSocks5Tunnel()` | function | RFC 1928/1929 handshake over an open `Transport` (method negotiation, user/pass auth, CONNECT) |
 | `establishHttpConnectTunnel()` | function | HTTP CONNECT handshake over an open `Transport` (optional Basic auth) |
 | `parseProxyUrl()` | function | Parse + Zod-validate `http://`, `socks5://`, `socks5h://` URLs into a `ProxyConfig` |
+| `validateSocks5Credentials()` | function | Reject NUL bytes and fields over 255 bytes (RFC 1929 wire limits) before dialing |
+| `socks5ReplyMeaning()` | function | RFC 1928 §6 meaning string for a SOCKS5 reply code; unassigned codes are labeled as such |
+| `ensureProxyError()` | function | Narrow a caught value to a `ProxyError`: pass-through, wrap `Error` as `cause`, use string values as the message, anything else becomes `"unknown proxy error"` |
 | `ProxyScheme` | type alias | `"http" \| "socks5" \| "socks5h"` |
 | `ProxyConfig` | interface | Scheme, host, port, optional credentials (immutable) |
 | `ProxyTarget` | interface | Destination host/port requested through the proxy |
 | `ProxyCredentials` | interface | Username/password pair for SOCKS5 or Basic auth |
+| `Socks5AddressMode` | type alias | `"domain" \| "ipv4" \| "ipv6" \| "auto"` — how the SOCKS5 CONNECT request encodes the target address |
 | `Socks5TunnelOptions` | interface | `atyp` override: `"domain" \| "ipv4" \| "ipv6" \| "auto"` (default `auto`) |
+| `Transport`, `Platform` | interface | The `@browsercore/contracts` types this package operates on — re-exported so callers need a single import |
 | `ProxyError` | class | Base typed error (`kind` + `details` + `cause`). Match on `kind`, not messages |
-| `ProxyConfigError` | class | Invalid URL, unsupported scheme, or credentials that cannot be encoded on the wire |
-| `ProxyAuthError` | class | SOCKS method 0xFF / RFC 1929 failure / HTTP 407 (carries `challenge`) |
-| `ProxyTunnelError` | class | SOCKS reply codes 1–8 (RFC 1928 meanings) / HTTP CONNECT non-2xx (carries `code`, `meaning`) |
+| `ProxyErrorDetails` | type alias | `Record<string, unknown>` — structured metadata attached to a `ProxyError` |
+| `ProxyConfigError` | class | Invalid URL, unsupported scheme, or credentials/target fields that cannot be encoded on the wire |
+| `ProxyAuthError` | class | SOCKS method 0xFF, auth demanded with none configured, RFC 1929 failure, or HTTP 407 (carries `challenge`) |
+| `ProxyTunnelError` | class | SOCKS reply codes 1–8 with RFC 1928 meanings (unassigned codes labeled as such) / HTTP CONNECT non-2xx (carries `code`, `meaning`) |
 | `ProxyHandshakeError` | class | Malformed peer bytes, wrong versions, truncated replies |
 
 ## Package Dependencies
@@ -107,7 +113,7 @@ node:net / node:dns         (injected via Platform.network, never imported)
 
 The HTTP CONNECT codec is internal on purpose: importing `@browsercore/http1` would be an upward dependency edge (http1 sits above transport in the layer graph) for what is a twelve-line request.
 
-**Canonical config types (0.1.4).** `ProxyScheme`, `ProxyConfig`, `ProxyTarget`, and `ProxyCredentials` are no longer declared in this package. `@browsercore/contracts` 0.2.6 (`src/config.ts`) is their canonical home, and `@browsercore/proxy` re-exports the canonical definitions verbatim (the same rename-free adoption pattern `@browsercore/transport` 0.2.9 used for `Transport`). The public API is unchanged: same names, same shapes, now guaranteed drift-free against every other consumer of the config vocabulary. The Zod schemas in `src/schemas.ts` remain proxy-local, since validation is this package's job, and the schemas validate external data INTO the canonical type.
+**Canonical config types.** `ProxyScheme`, `ProxyConfig`, `ProxyTarget`, and `ProxyCredentials` are declared in `@browsercore/contracts` (`src/config.ts`), which is their canonical home; `@browsercore/proxy` re-exports the canonical definitions verbatim, so every consumer of this package shares the exact config vocabulary of every consumer of `@browsercore/contracts`. The Zod schemas in `src/schemas.ts` remain proxy-local, since validation is this package's job, and the schemas validate external data INTO the canonical type.
 
 ## Position in BrowserCore
 
@@ -127,9 +133,9 @@ Application
      IP
 ```
 
-## Limitations & future work
+## Limitations
 
-- **No `https` scheme proxy in v0.1.0.** Tunneling through a TLS-encrypted proxy would require an upward dependency on `@browsercore/tls`, which the layer graph forbids for this package. The planned path is an injected `wrapTls(transport) => Promise<TlsConnection>`-style hook supplied by the composition root, so the proxy layer stays runtime- and stack-agnostic. Until then, dial TLS proxies outside this package and pass the resulting transport to the handshake functions.
+- **No `https` scheme proxy (tracked in [#10](https://github.com/jverneuer/browsercore-proxy/issues/10)).** Tunneling through a TLS-encrypted proxy requires an upward dependency on `@browsercore/tls`, which the layer graph forbids for this package. Dial TLS proxies outside this package and pass the resulting transport to the handshake functions.
 - **SOCKS5 only speaks CONNECT** (`CMD 0x01`); BIND and UDP ASSOCIATE are out of scope for a browser stack.
 - **GSSAPI auth (method 0x01) is not offered**: the offered methods are `0x00` and `0x02` (when credentials are configured), per RFC 1928.
 - **Handshake reads are bounded, not timed.** The CONNECT response head is capped at 64 KiB; wall-clock timeouts are the injected transport's concern (`readTimeoutMs` in `@browsercore/transport`).
