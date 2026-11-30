@@ -1,6 +1,6 @@
 {
     "name": "@browsercore/proxy",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "description": "Runtime-agnostic SOCKS5 and HTTP CONNECT proxy tunnels for the @browsercore stack. All I/O injected \u2014 handshakes run over any duplex Transport.",
     "repository": {
         "type": "git",
@@ -44,7 +44,7 @@
         "zod": "^4.4.3"
     },
     "devDependencies": {
-        "@browsercore/dev": "0.2.0",
+        "@browsercore/dev": "0.2.5",
         "@types/node": "^26.1.2",
         "@vitest/coverage-v8": "^4.1.10",
         "oxlint": "^1.76.0",
